@@ -51,3 +51,52 @@ for doi in same_dois:
     print(f"studies: {studies}")
     print(f"first source:{first.versions[0].source}")
 ```
+
+
+## Divide combined studies
+
+```python
+dup_bs = []
+for bs in BaseStudy.query.options(joinedload(BaseStudy.versions)):
+    if len(bs.versions) < 1:
+        continue
+    pmid = bs.versions[0].pmid
+    for s in bs.versions[1:]:
+        if not pmid:
+            pmid = s.pmid
+        if s.pmid and s.pmid != pmid:
+            if bs not in dup_bs:
+                dup_bs.append(bs)
+            print(bs.id)
+```
+
+```python
+new_bs = []
+for bs in dup_bs:
+    orig_pmid = bs.pmid
+    groups = {}
+    for v in bs.versions:
+        if v.pmid == orig_pmid:
+            continue
+        if v.pmid in groups:
+            groups[v.pmid].append(v)
+        else:
+            groups[v.pmid] = [v]
+    for pmid, studies in groups.items():
+        new_bs.append(BaseStudy(
+            name=next((x.name for x in studies if x.name), None),
+            pmid=pmid,
+            doi=next((x.doi for x in studies if x.doi), None),
+            authors=next((x.authors for x in studies if x.authors), None),
+            year=next((x.year for x in studies if x.year), None),
+            description=next((x.description for x in studies if x.description), None),
+            publication=next((x.publication for x in studies if x.publication), None),
+            metadata_=next((x.metadata for x in studies if x.metadata_), None),
+            level="group",
+            public=True,
+            versions=studies,
+       ))
+
+db.session.add_all(new_bs)
+db.session.commit()
+```
