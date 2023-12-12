@@ -112,7 +112,7 @@ for p in Project.query:
     for ss in p.provenance['extractionMetadata']['studyStatusList']: 
         if ss['status'] == "COMPLETE":
             ss['status'] = 'completed'
-        elif ss['status'] == 'saveforlater':
+        elif ss['status'] == 'SAVEFORLATER':
             ss['status'] = 'savedforlater'
    
     flag_modified(p, "provenance")
