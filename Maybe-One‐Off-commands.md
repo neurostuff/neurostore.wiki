@@ -121,6 +121,6 @@ for p in Project.query:
     flag_modified(p, "provenance")
     to_commit.append(p)
 
-db.session.add_all(p)
+db.session.add_all(to_commit)
 db.session.commit()
 ```
