@@ -105,6 +105,9 @@ db.session.commit()
 
 
 ```python
+from sqlalchemy.orm.attributes import flag_modified
+
+
 to_commit = []
 for p in Project.query:
     if not p.provenance.get("extractionMetadata"):
