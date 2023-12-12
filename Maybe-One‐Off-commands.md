@@ -102,7 +102,7 @@ db.session.commit()
 ```
 
 ## Update provenance
-
+```python
 to_commit = []
 for p in Project.query:
     if not p.provenance.get("extractionMetadata"):
