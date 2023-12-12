@@ -100,3 +100,22 @@ for bs in dup_bs:
 db.session.add_all(new_bs)
 db.session.commit()
 ```
+
+## Update provenance
+
+to_commit = []
+for p in Project.query:
+    if not p.provenance.get("extractionMetadata"):
+        continue
+    for ss in p.provenance['extractionMetadata']['studyStatusList']: 
+        if ss['status'] == "COMPLETE":
+            ss['status'] = 'completed'
+        elif ss['status'] == 'saveforlater':
+            ss['status'] = 'savedforlater'
+   
+    flag_modified(p, "provenance")
+    to_commit.append(p)
+
+db.session.add_all(p)
+db.session.commit()
+```
