@@ -124,3 +124,35 @@ for p in Project.query:
 db.session.add_all(to_commit)
 db.session.commit()
 ```
+
+### Add order to existing analysis objects
+
+```python
+from sqlalchemy.orm import joinedload
+
+def order_objects(objects):
+    # Check if all objects have table_id defined
+    if all(hasattr(obj, 'table_id') and obj.table_id is not None for obj in objects):
+        # Check if all table_ids can be represented as integers
+        if all(obj.table_id.isdigit() for obj in objects):
+            # Convert table_ids to integers and sort based on value
+            objects.sort(key=lambda obj: int(obj.table_id))
+        else:
+            # Sort based on string comparison of table_ids
+            objects.sort(key=lambda obj: obj.table_id)
+    else:
+        # Check if all names can be represented as integers
+        if all(obj.name.isdigit() for obj in objects):
+            # Convert names to integers and sort based on value
+            objects.sort(key=lambda obj: int(obj.name))
+        else:
+            # Sort based on string comparison of names
+            objects.sort(key=lambda obj: obj.name)
+    
+    # Assign order attribute to each object
+    for i, obj in enumerate(objects):
+        obj.order = i
+
+studies = Study.query.options(joinedload(Study.analyses)).all()
+
+
