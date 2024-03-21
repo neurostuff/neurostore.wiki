@@ -156,3 +156,30 @@ def order_objects(objects):
 studies = Study.query.options(joinedload(Study.analyses)).all()
 
 
+### handle studies with doi, but no pmid
+
+```python
+doi_no_pmid = BaseStudy.query.filter(and_(BaseStudy.doi != None, BaseStudy.doi != '')).filter(or_(BaseStudy.pmid == None, BaseStudy.doi == '')).all()
+
+to_commit = []
+to_delete = []
+attribute_names = [column.name for column in BaseStudy.__table__.columns]
+for bs in doi_no_pmid:
+    pmids = doi_to_pmid(bs.doi)
+    if len(pmids) == 1:
+        pmid = pmids[0]
+        other_bs = BaseStudy.query.filter_by(doi=bs.doi, pmid=pmid).one_or_none()
+        if other_bs:
+            for attr in ['name', 'description', 'metadata', 'publication', 'authors', 'year', 'level']:
+                setattr(other_bs, attr, getattr(other_bs, attr, getattr(bs, attr, None)))
+            other_bs.versions.extend(bs.versions)
+            to_delete.append(bs)
+            bs = other_bs
+        else:
+            bs.pmid = pmid
+        to_commit.append(bs)
+        for v in bs.versions:
+            v.pmid = v.pmid or pmid
+            to_commit.append(v)
+    print(bs.name)
+```
