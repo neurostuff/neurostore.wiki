@@ -154,7 +154,7 @@ def order_objects(objects):
         obj.order = i
 
 studies = Study.query.options(joinedload(Study.analyses)).all()
-
+```
 
 ### handle studies with doi, but no pmid
 
