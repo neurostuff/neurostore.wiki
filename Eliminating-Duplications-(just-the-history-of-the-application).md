@@ -1,3 +1,4 @@
+```python
 from sqlalchemy import func
 query = session.query(BaseStudy.doi, func.count(BaseStudy.doi)).group_by(BaseStudy.doi).having(func.count(BaseStudy.doi) > 1)
 query = db.session.query(BaseStudy.doi, func.count(BaseStudy.doi)).group_by(BaseStudy.doi).having(func.count(BaseStudy.doi) > 1)
@@ -680,3 +681,4 @@ query = db.session.query(BaseStudy.doi).group_by(BaseStudy.doi).having(func.coun
 dup_dois = query.all()
 dup_dois
 history
+```
