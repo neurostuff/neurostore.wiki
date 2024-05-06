@@ -1,3 +1,4 @@
+```python
 6/1: coordinates_df = pd.read_table('/coordinates.csv', sep=",", dtype={"pmid": str})
  6/2: import pandas as pd
  6/3: coordinates_df = pd.read_table('/coordinates.csv', sep=",", dtype={"pmid": str})
@@ -247,3 +248,4 @@ for ((pmid, table_id), coord_df) in coordinates_df.groupby(["pmid", "table_id"])
     table_point_set = set(coord_df[["x", "y", "z"]].itertuples(index=False, name=None))
     if db_point_set != table_point_set:
         print(f"extraction is different: {pmid} for {table_id}")
+```
