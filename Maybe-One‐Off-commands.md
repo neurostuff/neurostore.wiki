@@ -3,31 +3,60 @@
 same_dois = BaseStudy.query.group_by(BaseStudy.doi).having(func.count(BaseStudy.doi) > 1).with_entities(BaseStudy.doi, func.array_agg(BaseStudy.id).label('id_list')).all()
 ```
 ```python
+from sqlalchemy import or_
+
+# Collect all IDs to batch query
+all_ids = [id_ for doi in same_dois if len(doi[1]) == 2 for id_ in doi[1]]
+id_to_study = {s.id: s for s in BaseStudy.query.filter(BaseStudy.id.in_(all_ids)).all()}
+
 keep = []
 delete = []
+
 for doi in same_dois:
-    if not len(doi[1]) == 2:
+    if len(doi[1]) != 2:
         continue
+
     first_id, second_id = doi[1]
-    first = BaseStudy.query.filter_by(id=first_id).one()
-    second = BaseStudy.query.filter_by(id=second_id).one()
-    pmid = first.pmid or second.pmid
-    name = first.name or second.name
-    studies = first.versions + second.versions
-    first.name = name
-    first.pmid = pmid
-    first.versions = studies
+    first = id_to_study[first_id]
+    second = id_to_study[second_id]
+
+    # Determine priority based on number of identifiers
+    first_id_count = sum(bool(getattr(first, attr)) for attr in ["doi", "pmid", "pmcid"])
+    second_id_count = sum(bool(getattr(second, attr)) for attr in ["doi", "pmid", "pmcid"])
+
+    if second_id_count > first_id_count:
+        first, second = second, first  # Swap so that first is always the higher priority study
+
+    # Merge identifiers (priority study retains its values unless missing)
+    first.pmid = first.pmid or second.pmid
+    first.pmcid = first.pmcid or second.pmcid
+    first.name = first.name or second.name
     first.description = first.description or second.description
     first.year = first.year or second.year
     first.publication = first.publication or second.publication
     first.metadata_ = first.metadata_ or second.metadata_
+
+    # Merge versions/studies
+    first.versions.extend(second.versions)
+
+    # Add to lists for keeping and deleting
     keep.append(first)
     delete.append(second)
+
+    # Optional logging
     print(f"doi: {doi[0]}")
-    print(f"name: {name}")
-    print(f"pmid: {pmid}")
-    print(f"studies: {studies}")
-    print(f"first source:{first.versions[0].source}")
+    print(f"name: {first.name}")
+    print(f"pmid: {first.pmid}")
+    print(f"pmcid: {first.pmcid}")
+    print(f"studies: {len(first.versions)} versions merged")
+    print(f"first source: {first.versions[0].source if first.versions else 'No source'}")
+
+# Optional: Delete duplicates after processing
+#for study in delete:
+#    db.session.delete(study)
+
+# Commit the changes
+# db.session.commit()
 ```
 
 
