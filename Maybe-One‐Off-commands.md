@@ -1,6 +1,20 @@
 ## Find base_studies with the same doi
 ```python
-same_dois = BaseStudy.query.group_by(BaseStudy.doi).having(func.count(BaseStudy.doi) > 1).with_entities(BaseStudy.doi, func.array_agg(BaseStudy.id).label('id_list')).all()
+from sqlalchemy import func, exists
+from sqlalchemy.orm import aliased
+
+# Ensure only studies with versions are included
+same_dois = (
+    BaseStudy.query
+    .filter(exists().where(BaseStudy.id == Study.base_study_id))  # Filter to only include studies with versions
+    .group_by(BaseStudy.doi)
+    .having(func.count(BaseStudy.doi) > 1)
+    .with_entities(
+        BaseStudy.doi,
+        func.array_agg(BaseStudy.id).label("id_list")
+    )
+    .all()
+)
 ```
 ```python
 from sqlalchemy import or_
