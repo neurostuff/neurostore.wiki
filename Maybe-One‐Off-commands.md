@@ -241,3 +241,71 @@ for bs in doi_no_pmid:
 #     db.session.delete(bs)
 # db.session.commit()
 ```
+
+## Add PMCIDs
+
+```python
+
+from Bio import Entrez
+import time
+
+Entrez.email = "jamesdkent21@gmail.com"  # Replace with your email
+
+BATCH_SIZE = 800
+
+def fetch_pmcids_batch(pmids):
+    """
+    Given a list of PMIDs, return a dict {pmid: pmcid}
+    """
+    pmcid_map = {}
+    try:
+        handle = Entrez.elink(
+            dbfrom="pubmed",
+            db="pmc",
+            id=pmids,
+            linkname="pubmed_pmc"
+        )
+        records = Entrez.read(handle)
+        for record, pmid in zip(records, pmids):
+            for linkset in record.get("LinkSetDb", []):
+                for link in linkset.get("Link", []):
+                    pmcid_map[pmid] = f"PMC{link['Id']}"
+    except Exception as e:
+        print(f"Error during batch fetch: {e}")
+    return pmcid_map
+
+# Query all BaseStudies with pmid but missing pmcid
+studies = BaseStudy.query.filter(
+    BaseStudy.pmid != None,
+    (BaseStudy.pmcid == None) | (BaseStudy.pmcid == '')
+).all()
+
+# Map from pmid string to BaseStudy
+pmid_to_study = {str(study.pmid): study for study in studies}
+all_pmids = list(pmid_to_study.keys())
+
+to_commit = []
+
+for i in range(0, len(all_pmids), BATCH_SIZE):
+    batch_pmids = all_pmids[i:i + BATCH_SIZE]
+    print(f"Fetching batch {i} to {i+len(batch_pmids)}")
+
+    pmcid_map = fetch_pmcids_batch(batch_pmids)
+
+    for pmid, pmcid in pmcid_map.items():
+        study = pmid_to_study[pmid]
+        study.pmcid = pmcid
+        to_commit.append(study)
+        print(f"PMID {pmid} → PMCID {pmcid}")
+
+    # NCBI recommends 3 requests per second max
+    time.sleep(0.5)
+
+# Commit all changes
+if to_commit:
+    db.session.add_all(to_commit)
+    db.session.commit()
+    print(f"Committed {len(to_commit)} updates.")
+else:
+    print("No updates made.")
+```
