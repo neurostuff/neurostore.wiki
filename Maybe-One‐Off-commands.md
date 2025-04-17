@@ -180,27 +180,64 @@ studies = Study.query.options(joinedload(Study.analyses)).all()
 ### handle studies with doi, but no pmid
 
 ```python
-doi_no_pmid = BaseStudy.query.filter(and_(BaseStudy.doi != None, BaseStudy.doi != '')).filter(or_(BaseStudy.pmid == None, BaseStudy.doi == '')).all()
+doi_no_pmid = BaseStudy.query.filter(and_(BaseStudy.doi != None, BaseStudy.doi != '')).filter(or_(BaseStudy.pmid == None, BaseStudy.pmid == '')).all()
+
+from sqlalchemy import or_
 
 to_commit = []
 to_delete = []
-attribute_names = [column.name for column in BaseStudy.__table__.columns]
+
 for bs in doi_no_pmid:
     pmids = doi_to_pmid(bs.doi)
     if len(pmids) == 1:
         pmid = pmids[0]
-        other_bs = BaseStudy.query.filter_by(doi=bs.doi, pmid=pmid).one_or_none()
-        if other_bs:
+
+        # Find all studies with matching DOI or PMID
+        other_bss = BaseStudy.query.filter(
+            or_(BaseStudy.doi == bs.doi, BaseStudy.pmid == pmid)
+        ).all()
+
+        # Combine with the current bs and remove duplicates
+        all_bss = {s.id: s for s in other_bss + [bs]}.values()
+
+        # Choose a base with both DOI and PMID if available
+        base = next((s for s in all_bss if s.doi and s.pmid), None)
+        if not base:
+            # Fall back to one with PMID, then DOI, then any
+            base = next((s for s in all_bss if s.pmid), None) or \
+                   next((s for s in all_bss if s.doi), None) or \
+                   list(all_bss)[0]
+
+        for other in all_bss:
+            if other.id == base.id:
+                continue
+
             for attr in ['name', 'description', 'metadata', 'publication', 'authors', 'year', 'level']:
-                setattr(other_bs, attr, getattr(other_bs, attr, getattr(bs, attr, None)))
-            other_bs.versions.extend(bs.versions)
-            to_delete.append(bs)
-            bs = other_bs
-        else:
-            bs.pmid = pmid
-        to_commit.append(bs)
-        for v in bs.versions:
-            v.pmid = v.pmid or pmid
+                base_val = getattr(base, attr)
+                other_val = getattr(other, attr)
+                if not base_val and other_val:
+                    setattr(base, attr, other_val)
+
+            # Merge versions
+            base.versions.extend(other.versions)
+            to_delete.append(other)
+
+        # Ensure base has both DOI and PMID
+        base.doi = base.doi or bs.doi
+        base.pmid = base.pmid or pmid
+
+        # Update versions with PMID
+        for v in base.versions:
+            if not v.pmid:
+                v.pmid = pmid
             to_commit.append(v)
-    print(bs.name)
+
+        to_commit.append(base)
+        print(base.name)
+
+# After loop:
+# db.session.add_all(to_commit)
+# for bs in to_delete:
+#     db.session.delete(bs)
+# db.session.commit()
 ```
