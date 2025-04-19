@@ -1,3 +1,137 @@
+## refined script
+```python
+from Bio import Entrez
+from sqlalchemy import or_, func
+from neurostore.models.data import BaseStudy, Study
+from neurostore.database import db
+from sqlalchemy.orm import joinedload
+
+# Configure Entrez
+Entrez.email = "jamesdkent21@gmail.com"  # Replace with your email
+CHUNK_SIZE = 900  # PubMed API limit
+
+def get_year_from_pubmed(pmid):
+    """Get publication year from PubMed."""
+    try:
+        handle = Entrez.efetch(db="pubmed", id=pmid, rettype="medline", retmode="text")
+        record = handle.read()
+        handle.close()
+
+        for line in record.splitlines():
+            if line.startswith("DP  - "):
+                year_str = line[6:10]
+                try:
+                    return int(year_str)
+                except ValueError:
+                    return None
+        return None
+    except Exception as e:
+        print(f"Error fetching year for PMID {pmid}: {str(e)}")
+        return None
+
+def get_metadata_from_pubmed(bss):
+    """Get journal and authors from PubMed for multiple records."""
+    to_commit = []
+    try:
+        pmid_dict = {bs.pmid: bs for bs in bss}
+        pmids_str = ",".join(list(pmid_dict.keys()))
+
+        handle = Entrez.efetch(db="pubmed", id=pmids_str, rettype="medline", retmode="text")
+        records = handle.read()
+        handle.close()
+
+        for entry in records.split("\n\n"):
+            pmid = None
+            journal_name = None
+            authors = []
+            
+            for line in entry.splitlines():
+                if line.startswith("PMID- "):
+                    pmid = line[6:]
+                elif line.startswith("JT  - "):
+                    journal_name = line[6:]
+                elif line.startswith("FAU - "):
+                    authors.append(line[6:])
+
+            if pmid and (journal_name or authors):
+                bs = pmid_dict[pmid]
+                if journal_name:
+                    bs.publication = journal_name
+                if authors:
+                    bs.authors = ";".join(authors)
+                to_commit.append(bs)
+                
+                # Update versions too
+                for v in bs.versions:
+                    if journal_name:
+                        v.publication = journal_name
+                    if authors:
+                        v.authors = ";".join(authors)
+                    to_commit.append(v)
+                    
+        return to_commit
+    except Exception as e:
+        print(f"Error fetching metadata: {str(e)}")
+        return []
+
+def fix_metadata():
+    """Main function to fix missing metadata."""
+    # Fix years
+    bad_years = BaseStudy.query.filter(
+        or_(
+            BaseStudy.year == None,
+            BaseStudy.year < 1900,
+            BaseStudy.year > 2024
+        )
+    ).filter(BaseStudy.pmid != None).all()
+    
+    print(f"Found {len(bad_years)} records with invalid years")
+    
+    for bs in bad_years:
+        year = get_year_from_pubmed(bs.pmid)
+        if year:
+            bs.year = year
+            for v in bs.versions:
+                v.year = year
+            db.session.add(bs)
+            db.session.add_all(bs.versions)
+    
+    # Fix journals and authors
+    bad_metadata = BaseStudy.query.filter(
+        or_(
+            BaseStudy.publication == None,
+            BaseStudy.publication == '',
+            BaseStudy.authors == None,
+            BaseStudy.authors == ''
+        )
+    ).filter(
+        BaseStudy.pmid != None
+    ).options(
+        joinedload(BaseStudy.versions)
+    ).all()
+    
+    print(f"Found {len(bad_metadata)} records with missing metadata")
+    
+    # Process in chunks due to API limits
+    chunks = [bad_metadata[i:i+CHUNK_SIZE] for i in range(0, len(bad_metadata), CHUNK_SIZE)]
+    
+    for chunk in chunks:
+        to_commit = get_metadata_from_pubmed(chunk)
+        if to_commit:
+            db.session.add_all(to_commit)
+    
+    # Commit all changes
+    try:
+        db.session.commit()
+        print("Successfully updated metadata")
+    except Exception as e:
+        db.session.rollback()
+        print(f"Error committing changes: {str(e)}")
+
+if __name__ == "__main__":
+    fix_metadata()
+```
+
 ```python
 from sqlachemy import func
 from sqlalchemy import func
