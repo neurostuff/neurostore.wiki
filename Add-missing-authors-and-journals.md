@@ -81,7 +81,7 @@ def fix_metadata():
         or_(
             BaseStudy.year == None,
             BaseStudy.year < 1900,
-            BaseStudy.year > 2024
+            BaseStudy.year > 2025
         )
     ).filter(BaseStudy.pmid != None).all()
     
