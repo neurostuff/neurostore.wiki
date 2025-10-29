@@ -1,0 +1,11 @@
+- Auth0
+- Google Colab
+- Sentry
+- AWS
+- Semantic Scholar
+- Github Actions
+- openai API
+- pubmed API
+- pubmed Central API
+- cypress
+- Appzi
