@@ -1,3 +1,52 @@
+## Studies with missing source_ids (as in they point to now invalid neurostore ids)
+
+The following finds those studies and assigns their source_id to something existing (or nothing at all).
+This ended up being 4 studies in the database.
+```
+from sqlalchemy import case, select, exists
+from sqlalchemy.orm import aliased
+
+S2 = aliased(Study)
+Sref = aliased(Study)
+
+# orphan = has source_id, but no row exists with id == source_id
+ref_exists = exists(select(1).where(Sref.id == Study.source_id))
+
+# priority: neurosynth first, otherwise others; also pick "newest" tie-breaker
+priority = case(
+    (S2.source == "neurosynth", 0),
+    else_=1,
+)
+
+best_target_id = (
+    select(S2.id)
+    .where(S2.base_study_id == Study.base_study_id)
+    .where(S2.id != Study.id)               # no self-reference
+    .where(S2.id != Study.source_id)        # don't point at the stale/missing id value
+    .order_by(priority, S2.updated_at.desc(), S2.created_at.desc())
+    .limit(1)
+    .scalar_subquery()
+)
+
+# pull orphans with their computed best target id
+rows = (
+    db.session.query(Study.id, Study.source_id, best_target_id.label("new_source_id"))
+    .filter(Study.source_id.isnot(None))
+    .filter(Study.source == "neurosynth")
+    .filter(~ref_exists)
+    .all()
+)
+
+# apply
+by_id = {r.id: r.new_source_id for r in rows if r.new_source_id is not None}
+
+studies = db.session.query(Study).filter(Study.id.in_(by_id.keys())).all()
+for st in studies:
+    st.source_id = by_id[st.id]
+
+db.session.commit()
+```
+
 ## Find base_studies with the same doi
 ```python
 from sqlalchemy import func, exists
