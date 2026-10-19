@@ -262,7 +262,7 @@ Six questions decide how the app feels; each was worked through in two or three 
 | B. Form first, text in a popup or below (label-studio's shape) | Familiar | Evidence off screen; ns-validate's main complaint | rejected (principle 1) |
 | C. Text left (60%), inspector right (40%), a 48 px outline rail that opens over the text on demand | Text readable; claim and evidence side by side; navigation one key away | Outline hidden by default | **chosen**; the rail opens with `O` and stays open if pinned |
 
-![Chosen layout C, wireframe in guided mode](https://github.com/neurostuff/neurostore/wiki/diagrams/layout-c-wireframe.svg)
+![Chosen layout C, wireframe in guided mode](https://github.com/neurostuff/neurostore/wiki/images/review/layout-c-wireframe.svg)
 
 The focused slot's evidence is filled in blue with its set number, a new selection in the second colour with its action bar, and other evidence only underlined; in the inspector, each slot shows its status as a small shape with a short text label, never colour alone, in colours that pass 3:1 on white (D21): evidence not found, value generated, not reported (ambiguous), not reported, evidence present, or a reference.
 
@@ -480,7 +480,7 @@ The table below holds questions that could not be settled from the code or the s
 
 The workgraph began as twenty-one units in six phases (the diagram below shows that plan); the implementation log now runs to W42 and the units added since are listed there. The review model and its op types (W3) come first because the database, the API, the export and every editor are generated from or validated against it, so a change lands in one place.
 
-![Workgraph: the original 21 units in 6 phases](https://github.com/neurostuff/neurostore/wiki/diagrams/workgraph.svg)
+![Workgraph: the original 21 units in 6 phases](https://github.com/neurostuff/neurostore/wiki/images/review/workgraph.svg)
 
 Each phase needs the one above it in the same column; the one cross-lane need is the op client (W12), which waits for the backend's op endpoint (W7).
 
